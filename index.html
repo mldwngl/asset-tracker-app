@@ -1,0 +1,1863 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141517">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Asset Tracker">
+  <title>Asset Tracker — Teren</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <style>
+    :root {
+      --bg: #141517;
+      --surface: #1b1d22;
+      --card: #21242b;
+      --card-alt: #252932;
+      --border: #303540;
+      --text: #eceff4;
+      --muted: #8f96a3;
+      --placeholder: #f29429;
+      --placeholder-bg: rgba(242, 148, 41, 0.16);
+      --recorded: #4ba8f8;
+      --recorded-bg: rgba(75, 168, 248, 0.18);
+      --ready: #4ad172;
+      --ready-bg: rgba(74, 209, 114, 0.16);
+      --danger: #f05a5a;
+      --radius: 12px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 15px;
+      line-height: 1.4;
+      min-height: 100dvh;
+      overscroll-behavior-y: contain;
+    }
+
+    button, input, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    /* === TOP BAR === */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(20, 21, 23, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(var(--safe-top) + 10px) 12px 10px;
+    }
+
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .net-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    .net-pill.online {
+      color: var(--ready);
+      background: var(--ready-bg);
+      border-color: rgba(74, 209, 114, 0.45);
+    }
+
+    .net-pill.offline {
+      color: var(--placeholder);
+      background: var(--placeholder-bg);
+      border-color: rgba(242, 148, 41, 0.45);
+    }
+
+    .net-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .dirty-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dirty-sub.has-dirty {
+      color: var(--recorded);
+      font-weight: 600;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 40px;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: rgba(75, 168, 248, 0.16);
+      border-color: rgba(75, 168, 248, 0.55);
+      color: #8ccbff;
+    }
+
+    .btn-icon {
+      min-width: 40px;
+      padding: 9px;
+      font-size: 17px;
+    }
+
+    .sync-icon.spinning {
+      display: inline-block;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* === MAIN CONTAINER === */
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 12px 12px calc(var(--safe-bottom) + 84px);
+    }
+
+    /* === PROGRESS CARD === */
+    .progress-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 12px;
+      margin-bottom: 10px;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .progress-meta strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .progress-track {
+      position: relative;
+      height: 8px;
+      border-radius: 999px;
+      background: #101114;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .progress-fill-ready {
+      background: var(--ready);
+      height: 100%;
+      transition: width 0.25s ease;
+    }
+
+    .progress-fill-recorded {
+      background: var(--recorded);
+      height: 100%;
+      transition: width 0.25s ease;
+    }
+
+    /* === TYPE TABS === */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 10px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 42px;
+      text-align: center;
+      transition: all 0.14s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--card-alt);
+      border-color: var(--recorded);
+      color: var(--text);
+    }
+
+    /* === FILTER PILLS === */
+    .pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+
+    .pills::-webkit-scrollbar {
+      display: none;
+    }
+
+    .pill-btn {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 38px;
+      white-space: nowrap;
+    }
+
+    .pill-btn .pill-count {
+      font-size: 11px;
+      opacity: 0.85;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    .pill-btn.active[data-filter="todo"] {
+      color: var(--placeholder);
+      background: var(--placeholder-bg);
+      border-color: rgba(242, 148, 41, 0.6);
+    }
+
+    .pill-btn.active[data-filter="recorded"] {
+      color: var(--recorded);
+      background: var(--recorded-bg);
+      border-color: rgba(75, 168, 248, 0.6);
+    }
+
+    .pill-btn.active[data-filter="ready"] {
+      color: var(--ready);
+      background: var(--ready-bg);
+      border-color: rgba(74, 209, 114, 0.6);
+    }
+
+    .pill-btn.active[data-filter="all"] {
+      color: var(--text);
+      background: var(--card-alt);
+      border-color: #5b6478;
+    }
+
+    /* === SEARCH === */
+    .search-wrap {
+      position: relative;
+      margin-bottom: 12px;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 40px 11px 14px;
+      font-size: 15px;
+      outline: none;
+      min-height: 44px;
+    }
+
+    .search-input:focus {
+      border-color: var(--recorded);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 18px;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+    }
+
+    .search-clear.visible {
+      display: inline-flex;
+    }
+
+    /* === CATEGORY SECTION === */
+    .category {
+      margin-bottom: 12px;
+    }
+
+    .category-hdr {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      min-height: 44px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .category-hdr-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .category-arrow {
+      font-size: 11px;
+      color: var(--muted);
+      width: 14px;
+      text-align: center;
+    }
+
+    .category-count {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .category-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .category.collapsed .category-list {
+      display: none;
+    }
+
+    /* === ASSET CARD === */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: border-color 0.15s ease;
+    }
+
+    .card.status-recorded {
+      border-color: rgba(75, 168, 248, 0.45);
+    }
+
+    .card.status-ready {
+      border-color: rgba(74, 209, 114, 0.35);
+      background: rgba(33, 36, 43, 0.78);
+    }
+
+    .card-main {
+      display: flex;
+      align-items: stretch;
+      min-height: 64px;
+    }
+
+    .check-btn {
+      flex: 0 0 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      border-right: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.02);
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .check-btn:active {
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .check-circle {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid var(--placeholder);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--placeholder);
+      transition: all 0.14s ease;
+    }
+
+    .card.status-recorded .check-circle {
+      background: var(--recorded);
+      border-color: var(--recorded);
+      color: #0b131c;
+    }
+
+    .card.status-ready .check-circle {
+      background: var(--ready);
+      border-color: var(--ready);
+      color: #0a170e;
+    }
+
+    .card-body {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+    }
+
+    .badge-placeholder {
+      color: var(--placeholder);
+      background: var(--placeholder-bg);
+      border-color: rgba(242, 148, 41, 0.5);
+    }
+
+    .badge-recorded {
+      color: var(--recorded);
+      background: var(--recorded-bg);
+      border-color: rgba(75, 168, 248, 0.55);
+    }
+
+    .badge-ready {
+      color: var(--ready);
+      background: var(--ready-bg);
+      border-color: rgba(74, 209, 114, 0.5);
+    }
+
+    .kind-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .card-scene {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-note-preview {
+      font-size: 12px;
+      color: #93c9fb;
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    .card-chevron {
+      flex: 0 0 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* === DETAILS DRAWER === */
+    .card-details {
+      display: none;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      background: rgba(13, 15, 18, 0.55);
+      padding: 12px;
+    }
+
+    .card.expanded .card-details {
+      display: block;
+    }
+
+    .field-group {
+      margin-bottom: 10px;
+    }
+
+    .field-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 5px;
+    }
+
+    .take-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .text-input, .textarea-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .text-input:focus, .textarea-input:focus {
+      border-color: var(--recorded);
+    }
+
+    .textarea-input {
+      min-height: 68px;
+      resize: vertical;
+    }
+
+    .btn-plus-one {
+      flex: 0 0 auto;
+      min-width: 68px;
+      background: var(--recorded-bg);
+      border: 1px solid rgba(75, 168, 248, 0.55);
+      color: #93cfff;
+      font-size: 16px;
+      font-weight: 800;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .btn-plus-one:active {
+      transform: scale(0.96);
+    }
+
+    .quick-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .tag-chip {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 34px;
+    }
+
+    .tag-chip:active {
+      background: var(--recorded-bg);
+      border-color: var(--recorded);
+    }
+
+    .drawer-footer {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 10px;
+    }
+
+    .btn-done-inline {
+      font-size: 12px;
+      padding: 7px 12px;
+      min-height: 34px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    /* === EMPTY STATE === */
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 28px 18px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .empty-state h3 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      color: var(--text);
+    }
+
+    .empty-state p {
+      margin: 0 0 14px;
+      font-size: 13px;
+    }
+
+    /* === MODAL SETTINGS === */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+
+    .modal-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .modal-hdr h2 {
+      margin: 0;
+      font-size: 17px;
+    }
+
+    .modal-close {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 22px;
+      width: 36px;
+      height: 36px;
+      cursor: pointer;
+    }
+
+    .modal-hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 6px 0 0;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .modal-actions .btn {
+      flex: 1;
+    }
+
+    .test-result {
+      margin-top: 10px;
+      font-size: 12px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .test-result.ok {
+      display: block;
+      background: var(--ready-bg);
+      color: var(--ready);
+      border: 1px solid rgba(74, 209, 114, 0.4);
+    }
+
+    .test-result.err {
+      display: block;
+      background: rgba(240, 90, 90, 0.16);
+      color: #ff8e8e;
+      border: 1px solid rgba(240, 90, 90, 0.45);
+    }
+
+    /* === TOAST === */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(var(--safe-bottom) + 16px);
+      transform: translateX(-50%) translateY(20px);
+      z-index: 80;
+      background: #262a33;
+      color: var(--text);
+      border: 1px solid #444b5a;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      max-width: calc(100vw - 28px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.ok { border-color: rgba(74, 209, 114, 0.65); }
+    .toast.err { border-color: rgba(240, 90, 90, 0.75); }
+    .toast.info { border-color: rgba(75, 168, 248, 0.65); }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="brand">
+        <div class="brand-title">
+          <span>Asset Tracker</span>
+          <span id="netPill" class="net-pill online">
+            <span class="net-dot"></span>
+            <span id="netText">ONLINE</span>
+          </span>
+        </div>
+        <div id="dirtySub" class="dirty-sub">Wszystko zsynchronizowane</div>
+      </div>
+      <div class="topbar-actions">
+        <button id="syncBtn" class="btn btn-primary" type="button" title="Synchronizuj z GitHub Gist">
+          <span id="syncIcon" class="sync-icon">↻</span>
+          <span>Synchronizuj</span>
+        </button>
+        <button id="settingsBtn" class="btn btn-icon" type="button" aria-label="Ustawienia" title="Ustawienia GitHub Gist">⚙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="progress-card" aria-label="Postęp nagrań">
+      <div class="progress-meta">
+        <span id="progressLabel">Dźwięki: <strong>0</strong> gotowych • <strong>0</strong> nagranych / 0</span>
+        <strong id="progressPct">0%</strong>
+      </div>
+      <div class="progress-track">
+        <div id="progressReady" class="progress-fill-ready" style="width: 0%"></div>
+        <div id="progressRecorded" class="progress-fill-recorded" style="width: 0%"></div>
+      </div>
+    </section>
+
+    <nav class="tabs" aria-label="Typ zasobów">
+      <button class="tab-btn active" type="button" data-tab="audio">Dźwięki</button>
+      <button class="tab-btn" type="button" data-tab="model">Modele 3D</button>
+      <button class="tab-btn" type="button" data-tab="texture">Tekstury</button>
+      <button class="tab-btn" type="button" data-tab="all">Wszystko</button>
+    </nav>
+
+    <div class="pills" role="tablist" aria-label="Filtr statusu">
+      <button class="pill-btn active" type="button" data-filter="todo">Do nagrania (!) <span class="pill-count" id="cntTodo">0</span></button>
+      <button class="pill-btn" type="button" data-filter="recorded">Nagrane (●) <span class="pill-count" id="cntRecorded">0</span></button>
+      <button class="pill-btn" type="button" data-filter="ready">Gotowe (✓) <span class="pill-count" id="cntReady">0</span></button>
+      <button class="pill-btn" type="button" data-filter="all">Wszystko <span class="pill-count" id="cntAll">0</span></button>
+    </div>
+
+    <div class="search-wrap">
+      <input id="searchInput" class="search-input" type="search" placeholder="Szukaj dźwięku, sceny, nr pliku..." autocomplete="off">
+      <button id="searchClear" class="search-clear" type="button" aria-label="Wyczyść">×</button>
+    </div>
+
+    <div id="listRoot"></div>
+  </main>
+
+  <!-- Modal ustawień GitHub Gist -->
+  <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal">
+      <div class="modal-hdr">
+        <h2 id="settingsTitle">Ustawienia GitHub Gist</h2>
+        <button id="closeSettingsBtn" class="modal-close" type="button" aria-label="Zamknij">×</button>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="tokenInput">GitHub Token (classic, zakres: gist)</label>
+        <input id="tokenInput" class="text-input" type="password" placeholder="ghp_..." autocomplete="off" spellcheck="false">
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="gistIdInput">Gist ID (skopiowane z Godota)</label>
+        <input id="gistIdInput" class="text-input" type="text" placeholder="np. a1b2c3d4e5f6..." autocomplete="off" spellcheck="false">
+        <p class="modal-hint">Dane zapisywane są wyłącznie lokalnie na tym telefonie (localStorage). Apka działa w 100% offline w lesie.</p>
+      </div>
+
+      <div id="testResult" class="test-result"></div>
+
+      <div class="modal-actions">
+        <button id="testConnBtn" class="btn" type="button">Testuj połączenie</button>
+        <button id="saveSettingsBtn" class="btn btn-primary" type="button">Zapisz</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEYS = {
+        ITEMS: 'at_pwa_items_v1',
+        DIRTY: 'at_pwa_dirty_v1',
+        SETTINGS: 'at_pwa_settings_v1',
+        LAST_TAKE: 'at_pwa_last_take_v1',
+        LAST_SYNC: 'at_pwa_last_sync_v1',
+        COLLAPSED: 'at_pwa_collapsed_v1',
+      };
+
+      const GIST_FILENAME = 'asset_tracker_sync.json';
+      const CATEGORY_ORDER = [
+        'Gracz i Broń',
+        'Zwierzęta i Moby',
+        'Świat i Otoczenie',
+        'Przedmioty',
+        'UI i Ekwipunek',
+        'Pozostałe',
+      ];
+      const QUICK_TAGS = ['Czyste', 'Lekki wiatr', 'Do odszumienia', 'Powtórzyć'];
+
+      const state = {
+        items: [],
+        dirtyIds: new Set(),
+        settings: { token: '', gistId: '' },
+        lastTake: '',
+        lastSyncAt: 0,
+        collapsed: {},
+        activeTab: 'audio',
+        activeFilter: 'todo',
+        search: '',
+        expandedIds: new Set(),
+        justRecordedIds: new Set(),
+        syncing: false,
+      };
+
+      // DOM refs
+      const elNetPill = document.getElementById('netPill');
+      const elNetText = document.getElementById('netText');
+      const elDirtySub = document.getElementById('dirtySub');
+      const elSyncBtn = document.getElementById('syncBtn');
+      const elSyncIcon = document.getElementById('syncIcon');
+      const elSettingsBtn = document.getElementById('settingsBtn');
+      const elProgressLabel = document.getElementById('progressLabel');
+      const elProgressPct = document.getElementById('progressPct');
+      const elProgressReady = document.getElementById('progressReady');
+      const elProgressRecorded = document.getElementById('progressRecorded');
+      const elSearchInput = document.getElementById('searchInput');
+      const elSearchClear = document.getElementById('searchClear');
+      const elListRoot = document.getElementById('listRoot');
+      const elCntTodo = document.getElementById('cntTodo');
+      const elCntRecorded = document.getElementById('cntRecorded');
+      const elCntReady = document.getElementById('cntReady');
+      const elCntAll = document.getElementById('cntAll');
+
+      const elModal = document.getElementById('settingsModal');
+      const elCloseModal = document.getElementById('closeSettingsBtn');
+      const elTokenInput = document.getElementById('tokenInput');
+      const elGistIdInput = document.getElementById('gistIdInput');
+      const elTestConnBtn = document.getElementById('testConnBtn');
+      const elSaveSettingsBtn = document.getElementById('saveSettingsBtn');
+      const elTestResult = document.getElementById('testResult');
+      const elToast = document.getElementById('toast');
+
+      let toastTimer = null;
+
+      // === STORAGE ===
+      function loadState() {
+        try {
+          const rawItems = localStorage.getItem(STORAGE_KEYS.ITEMS);
+          if (rawItems) {
+            const parsed = JSON.parse(rawItems);
+            if (Array.isArray(parsed)) state.items = parsed;
+          }
+        } catch (_) {}
+
+        try {
+          const rawDirty = localStorage.getItem(STORAGE_KEYS.DIRTY);
+          if (rawDirty) {
+            const parsed = JSON.parse(rawDirty);
+            if (Array.isArray(parsed)) state.dirtyIds = new Set(parsed);
+          }
+        } catch (_) {}
+
+        try {
+          const rawSet = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+          if (rawSet) {
+            const parsed = JSON.parse(rawSet);
+            if (parsed && typeof parsed === 'object') {
+              state.settings.token = String(parsed.token || '');
+              state.settings.gistId = String(parsed.gistId || '');
+            }
+          }
+        } catch (_) {}
+
+        state.lastTake = localStorage.getItem(STORAGE_KEYS.LAST_TAKE) || '';
+        state.lastSyncAt = Number(localStorage.getItem(STORAGE_KEYS.LAST_SYNC) || 0) || 0;
+
+        try {
+          const rawCol = localStorage.getItem(STORAGE_KEYS.COLLAPSED);
+          if (rawCol) {
+            const parsed = JSON.parse(rawCol);
+            if (parsed && typeof parsed === 'object') state.collapsed = parsed;
+          }
+        } catch (_) {}
+      }
+
+      function saveItems() {
+        localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(state.items));
+        localStorage.setItem(STORAGE_KEYS.DIRTY, JSON.stringify(Array.from(state.dirtyIds)));
+      }
+
+      function saveSettings() {
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+      }
+
+      function saveLastTake(val) {
+        if (!val) return;
+        state.lastTake = val;
+        localStorage.setItem(STORAGE_KEYS.LAST_TAKE, val);
+      }
+
+      function saveCollapsed() {
+        localStorage.setItem(STORAGE_KEYS.COLLAPSED, JSON.stringify(state.collapsed));
+      }
+
+      function saveLastSync(ts) {
+        state.lastSyncAt = ts;
+        localStorage.setItem(STORAGE_KEYS.LAST_SYNC, String(ts));
+      }
+
+      // === HELPERS ===
+      function nowUnix() {
+        return Math.floor(Date.now() / 1000);
+      }
+
+      function vibrateLight() {
+        try {
+          if (navigator.vibrate) navigator.vibrate(15);
+        } catch (_) {}
+      }
+
+      function showToast(msg, kind = 'info') {
+        elToast.textContent = msg;
+        elToast.className = 'toast show ' + kind;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          elToast.classList.remove('show');
+        }, 3200);
+      }
+
+      function formatRelativeSync() {
+        if (!state.lastSyncAt) return 'Brak synchronizacji';
+        const d = new Date(state.lastSyncAt * 1000);
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return `Ostatnia synch.: ${hh}:${mm}`;
+      }
+
+      function updateNetworkAndDirtyUI() {
+        const isOnline = navigator.onLine;
+        elNetPill.className = 'net-pill ' + (isOnline ? 'online' : 'offline');
+        elNetText.textContent = isOnline ? 'ONLINE' : 'OFFLINE';
+
+        const dirtyCount = state.dirtyIds.size;
+        if (dirtyCount > 0) {
+          const suffix = dirtyCount === 1 ? 'zmiana do wysłania' : (dirtyCount < 5 ? 'zmiany do wysłania' : 'zmian do wysłania');
+          elDirtySub.textContent = `${dirtyCount} ${suffix}`;
+          elDirtySub.className = 'dirty-sub has-dirty';
+        } else {
+          elDirtySub.textContent = formatRelativeSync();
+          elDirtySub.className = 'dirty-sub';
+        }
+      }
+
+      function computeNextTakeNumber() {
+        let base = (state.lastTake || '').trim();
+        if (!base) {
+          // Przeszukaj istniejące numery ujęć, aby znaleźć najwyższy numer
+          let bestNum = 0;
+          let bestStr = '';
+          for (const it of state.items) {
+            const t = String(it.take_number || '').trim();
+            const m = t.match(/^(.*?)(\d+)([^\d]*)$/);
+            if (m) {
+              const n = parseInt(m[2], 10);
+              if (n >= bestNum) {
+                bestNum = n;
+                bestStr = t;
+              }
+            }
+          }
+          base = bestStr;
+        }
+        if (!base) {
+          return '#001';
+        }
+        const match = base.match(/^(.*?)(\d+)([^\d]*)$/);
+        if (!match) {
+          return base + ' 2';
+        }
+        const prefix = match[1];
+        const digits = match[2];
+        const suffix = match[3];
+        const nextNum = parseInt(digits, 10) + 1;
+        const padded = String(nextNum).padStart(digits.length, '0');
+        return `${prefix}${padded}${suffix}`;
+      }
+
+      function getTabItems() {
+        if (state.activeTab === 'all') return state.items;
+        return state.items.filter((it) => it.kind === state.activeTab);
+      }
+
+      function matchesStatusFilter(item) {
+        if (state.activeFilter === 'all') return true;
+        if (state.activeFilter === 'ready') return Boolean(item.godot_ready);
+        if (state.activeFilter === 'recorded') return !item.godot_ready && Boolean(item.field_recorded);
+        if (state.activeFilter === 'todo') {
+          if (item.godot_ready) return false;
+          if (!item.field_recorded) return true;
+          // Pozwól dokończyć wpisanie numeru pliku i notatki zaraz po zaznaczeniu NAGRANE
+          return state.justRecordedIds.has(item.id);
+        }
+        return true;
+      }
+
+      function matchesSearch(item) {
+        const q = state.search.trim().toLowerCase();
+        if (!q) return true;
+        const hay = `${item.label || ''} ${item.scene_path || ''} ${item.category || ''} ${item.take_number || ''} ${item.note || ''}`.toLowerCase();
+        return hay.includes(q);
+      }
+
+      function getKindShort(kind) {
+        if (kind === 'audio') return 'AUDIO';
+        if (kind === 'model') return 'MODEL 3D';
+        if (kind === 'texture') return 'TEKSTURA';
+        return 'ZASÓB';
+      }
+
+      function getTabLabel() {
+        if (state.activeTab === 'audio') return 'Dźwięki';
+        if (state.activeTab === 'model') return 'Modele 3D';
+        if (state.activeTab === 'texture') return 'Tekstury';
+        return 'Wszystko';
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // === MUTATIONS ===
+      function findItem(id) {
+        return state.items.find((it) => it.id === id) || null;
+      }
+
+      function markItemDirty(item) {
+        item.field_updated_at = nowUnix();
+        state.dirtyIds.add(item.id);
+        saveItems();
+        updateNetworkAndDirtyUI();
+      }
+
+      function toggleRecorded(id) {
+        const item = findItem(id);
+        if (!item) return;
+        if (item.godot_ready) {
+          showToast('Ten zasób jest już przypisany i gotowy w Godocie.', 'ok');
+          return;
+        }
+        vibrateLight();
+        item.field_recorded = !item.field_recorded;
+        if (item.field_recorded) {
+          state.expandedIds.add(id);
+          if (state.activeFilter === 'todo') {
+            state.justRecordedIds.add(id);
+          }
+        } else {
+          state.justRecordedIds.delete(id);
+        }
+        markItemDirty(item);
+        renderAll();
+      }
+
+      function toggleExpand(id) {
+        if (state.expandedIds.has(id)) {
+          state.expandedIds.delete(id);
+          state.justRecordedIds.delete(id);
+        } else {
+          state.expandedIds.add(id);
+        }
+        renderListOnly();
+      }
+
+      function updateTakeNumber(id, val, shouldRerenderBadge = true) {
+        const item = findItem(id);
+        if (!item) return;
+        const cleaned = String(val || '');
+        if (item.take_number === cleaned) return;
+        item.take_number = cleaned;
+        if (cleaned.trim()) {
+          saveLastTake(cleaned.trim());
+          if (!item.godot_ready && !item.field_recorded) {
+            item.field_recorded = true;
+            if (state.activeFilter === 'todo') state.justRecordedIds.add(id);
+          }
+        }
+        markItemDirty(item);
+        if (shouldRerenderBadge) {
+          updateCardHeaderLive(item);
+          updateStatsAndPills();
+        }
+      }
+
+      function applyNextTake(id) {
+        const item = findItem(id);
+        if (!item) return;
+        vibrateLight();
+        const nextTake = computeNextTakeNumber();
+        item.take_number = nextTake;
+        saveLastTake(nextTake);
+        if (!item.godot_ready && !item.field_recorded) {
+          item.field_recorded = true;
+          if (state.activeFilter === 'todo') state.justRecordedIds.add(id);
+        }
+        markItemDirty(item);
+        const input = elListRoot.querySelector(`input[data-take-id="${CSS.escape(id)}"]`);
+        if (input) input.value = nextTake;
+        updateCardHeaderLive(item);
+        updateStatsAndPills();
+      }
+
+      function updateNote(id, val) {
+        const item = findItem(id);
+        if (!item) return;
+        const text = String(val || '');
+        if (item.note === text) return;
+        item.note = text;
+        markItemDirty(item);
+        updateCardHeaderLive(item);
+      }
+
+      function appendQuickTag(id, tagText) {
+        const item = findItem(id);
+        if (!item) return;
+        vibrateLight();
+        const current = String(item.note || '').trim();
+        const parts = current ? current.split(',').map((s) => s.trim()).filter(Boolean) : [];
+        if (!parts.some((p) => p.toLowerCase() === tagText.toLowerCase())) {
+          parts.push(tagText);
+        }
+        const nextNote = parts.join(', ');
+        item.note = nextNote;
+        markItemDirty(item);
+        const ta = elListRoot.querySelector(`textarea[data-note-id="${CSS.escape(id)}"]`);
+        if (ta) ta.value = nextNote;
+        updateCardHeaderLive(item);
+      }
+
+      function updateCardHeaderLive(item) {
+        const card = elListRoot.querySelector(`.card[data-id="${CSS.escape(item.id)}"]`);
+        if (!card) return;
+        card.classList.remove('status-placeholder', 'status-recorded', 'status-ready');
+        const statusClass = item.godot_ready ? 'status-ready' : (item.field_recorded ? 'status-recorded' : 'status-placeholder');
+        card.classList.add(statusClass);
+
+        const badge = card.querySelector('.badge');
+        if (badge) {
+          if (item.godot_ready) {
+            badge.className = 'badge badge-ready';
+            badge.textContent = '✓ GOTOWE';
+          } else if (item.field_recorded) {
+            badge.className = 'badge badge-recorded';
+            const t = String(item.take_number || '').trim();
+            badge.textContent = t ? `● NAGRANE ${t}` : '● NAGRANE';
+          } else {
+            badge.className = 'badge badge-placeholder';
+            badge.textContent = '! PLACEHOLDER';
+          }
+        }
+
+        const circle = card.querySelector('.check-circle');
+        if (circle) {
+          circle.textContent = item.godot_ready ? '✓' : (item.field_recorded ? '●' : '');
+        }
+
+        const preview = card.querySelector('.card-note-preview');
+        const noteTrim = String(item.note || '').trim();
+        if (preview) {
+          preview.textContent = noteTrim ? `Notatka: ${noteTrim}` : '';
+          preview.style.display = noteTrim ? 'block' : 'none';
+        }
+      }
+
+      // === RENDER ===
+      function updateStatsAndPills() {
+        const tabItems = getTabItems();
+        let cntTodo = 0;
+        let cntRecorded = 0;
+        let cntReady = 0;
+
+        for (const it of tabItems) {
+          if (it.godot_ready) cntReady += 1;
+          else if (it.field_recorded) cntRecorded += 1;
+          else cntTodo += 1;
+        }
+        const total = tabItems.length;
+        elCntTodo.textContent = String(cntTodo);
+        elCntRecorded.textContent = String(cntRecorded);
+        elCntReady.textContent = String(cntReady);
+        elCntAll.textContent = String(total);
+
+        const readyPct = total > 0 ? (cntReady / total) * 100 : 0;
+        const recordedPct = total > 0 ? (cntRecorded / total) * 100 : 0;
+        const combinedPct = total > 0 ? Math.round(((cntReady + cntRecorded) / total) * 100) : 0;
+
+        elProgressReady.style.width = `${readyPct.toFixed(1)}%`;
+        elProgressRecorded.style.width = `${recordedPct.toFixed(1)}%`;
+        elProgressPct.textContent = `${combinedPct}%`;
+        elProgressLabel.innerHTML = `${escapeHtml(getTabLabel())}: <strong>${cntReady}</strong> gotowych • <strong>${cntRecorded}</strong> nagranych / ${total}`;
+      }
+
+      function renderListOnly() {
+        const tabItems = getTabItems();
+
+        if (state.items.length === 0) {
+          const hasConfig = Boolean(state.settings.token && state.settings.gistId);
+          elListRoot.innerHTML = `
+            <div class="empty-state">
+              <h3>Lista jest jeszcze pusta</h3>
+              <p>${hasConfig
+                ? 'Kliknij „↻ Synchronizuj”, aby pobrać listę zasobów z GitHub Gist.'
+                : 'Kliknij ⚙ w prawym górnym rogu, wklej GitHub Token i Gist ID z Godota, a potem kliknij „↻ Synchronizuj”.'
+              }</p>
+              <button class="btn btn-primary" type="button" id="emptyActionBtn">
+                ${hasConfig ? '↻ Synchronizuj teraz' : '⚙ Otwórz ustawienia'}
+              </button>
+            </div>
+          `;
+          const btn = document.getElementById('emptyActionBtn');
+          if (btn) {
+            btn.addEventListener('click', () => {
+              if (hasConfig) syncWithGist();
+              else openSettingsModal();
+            });
+          }
+          return;
+        }
+
+        // Policz statystyki kategorii w ramach aktywnej zakładki typu
+        const catTotals = new Map();
+        const catDone = new Map();
+        const grouped = new Map();
+
+        for (const cat of CATEGORY_ORDER) {
+          catTotals.set(cat, 0);
+          catDone.set(cat, 0);
+          grouped.set(cat, []);
+        }
+
+        for (const it of tabItems) {
+          const cat = it.category || 'Pozostałe';
+          if (!catTotals.has(cat)) {
+            catTotals.set(cat, 0);
+            catDone.set(cat, 0);
+            grouped.set(cat, []);
+          }
+          catTotals.set(cat, catTotals.get(cat) + 1);
+          if (it.godot_ready || it.field_recorded) {
+            catDone.set(cat, catDone.get(cat) + 1);
+          }
+          if (matchesStatusFilter(it) && matchesSearch(it)) {
+            grouped.get(cat).push(it);
+          }
+        }
+
+        const sectionsHtml = [];
+        for (const [cat, items] of grouped.entries()) {
+          if (items.length === 0) continue;
+          const isCollapsed = Boolean(state.collapsed[cat]);
+          const doneNum = catDone.get(cat) || 0;
+          const totNum = catTotals.get(cat) || 0;
+
+          const cardsHtml = items.map((item) => {
+            const isReady = Boolean(item.godot_ready);
+            const isRec = Boolean(item.field_recorded);
+            const isExp = state.expandedIds.has(item.id);
+            const statusClass = isReady ? 'status-ready' : (isRec ? 'status-recorded' : 'status-placeholder');
+            const takeTrim = String(item.take_number || '').trim();
+            const noteTrim = String(item.note || '').trim();
+
+            let badgeHtml = '<span class="badge badge-placeholder">! PLACEHOLDER</span>';
+            let circleSym = '';
+            if (isReady) {
+              badgeHtml = '<span class="badge badge-ready">✓ GOTOWE</span>';
+              circleSym = '✓';
+            } else if (isRec) {
+              badgeHtml = `<span class="badge badge-recorded">● NAGRANE${takeTrim ? ' ' + escapeHtml(takeTrim) : ''}</span>`;
+              circleSym = '●';
+            }
+
+            const tagsHtml = QUICK_TAGS.map((tag) =>
+              `<button type="button" class="tag-chip" data-tag="${escapeHtml(tag)}" data-id="${escapeHtml(item.id)}">+ ${escapeHtml(tag)}</button>`
+            ).join('');
+
+            const doneInlineBtn = state.justRecordedIds.has(item.id)
+              ? `<div class="drawer-footer"><button type="button" class="btn-done-inline" data-dismiss-id="${escapeHtml(item.id)}">Gotowe — schowaj z listy „Do nagrania”</button></div>`
+              : '';
+
+            return `
+              <article class="card ${statusClass}${isExp ? ' expanded' : ''}" data-id="${escapeHtml(item.id)}">
+                <div class="card-main">
+                  <button class="check-btn" type="button" data-check-id="${escapeHtml(item.id)}" aria-label="Przełącz status nagrania">
+                    <span class="check-circle">${circleSym}</span>
+                  </button>
+                  <div class="card-body" data-expand-id="${escapeHtml(item.id)}">
+                    <div class="card-top">
+                      ${badgeHtml}
+                      <span class="kind-tag">${escapeHtml(getKindShort(item.kind))}</span>
+                    </div>
+                    <div class="card-title">${escapeHtml(item.label)}</div>
+                    <div class="card-scene">${escapeHtml(item.scene_path)}</div>
+                    <div class="card-note-preview" style="display:${noteTrim ? 'block' : 'none'}">${noteTrim ? 'Notatka: ' + escapeHtml(noteTrim) : ''}</div>
+                  </div>
+                  <div class="card-chevron" data-expand-id="${escapeHtml(item.id)}">${isExp ? '▲' : '▼'}</div>
+                </div>
+                <div class="card-details">
+                  <div class="field-group">
+                    <label class="field-label">Nr pliku / Take</label>
+                    <div class="take-row">
+                      <input class="text-input" type="text" placeholder="np. #014 lub ZOOM014" value="${escapeHtml(item.take_number || '')}" data-take-id="${escapeHtml(item.id)}">
+                      <button class="btn-plus-one" type="button" data-plus-id="${escapeHtml(item.id)}" title="Wstaw kolejny numer">+1</button>
+                    </div>
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label">Notatka terenowa</label>
+                    <textarea class="textarea-input" placeholder="np. mokre liście, 2 podejścia..." data-note-id="${escapeHtml(item.id)}">${escapeHtml(item.note || '')}</textarea>
+                    <div class="quick-tags">${tagsHtml}</div>
+                  </div>
+                  ${doneInlineBtn}
+                </div>
+              </article>
+            `;
+          }).join('');
+
+          sectionsHtml.push(`
+            <section class="category${isCollapsed ? ' collapsed' : ''}" data-cat="${escapeHtml(cat)}">
+              <button class="category-hdr" type="button" data-cat-toggle="${escapeHtml(cat)}">
+                <span class="category-hdr-left">
+                  <span class="category-arrow">${isCollapsed ? '▶' : '▼'}</span>
+                  <span>${escapeHtml(cat)}</span>
+                </span>
+                <span class="category-count">${doneNum}/${totNum}</span>
+              </button>
+              <div class="category-list">${cardsHtml}</div>
+            </section>
+          `);
+        }
+
+        if (sectionsHtml.length === 0) {
+          let emptyTitle = 'Brak pasujących zasobów';
+          let emptyText = 'Zmień filtr lub wyczyść wyszukiwanie.';
+          if (state.activeFilter === 'todo' && !state.search.trim()) {
+            emptyTitle = 'Wszystko w tej zakładce już nagrane!';
+            emptyText = 'Świetna robota w terenie. Przełącz filtr na „Nagrane (●)” lub „Wszystko”, aby przejrzeć ujęcia.';
+          } else if (state.activeFilter === 'recorded' && !state.search.trim()) {
+            emptyTitle = 'Brak zasobów oznaczonych jako Nagrane (●)';
+            emptyText = 'Odhacz elementy w zakładce „Do nagrania (!)”, gdy je nagrasz.';
+          }
+          elListRoot.innerHTML = `
+            <div class="empty-state">
+              <h3>${emptyTitle}</h3>
+              <p>${emptyText}</p>
+            </div>
+          `;
+          return;
+        }
+
+        elListRoot.innerHTML = sectionsHtml.join('');
+      }
+
+      function renderAll() {
+        updateNetworkAndDirtyUI();
+        updateStatsAndPills();
+        renderListOnly();
+      }
+
+      // === GITHUB GIST 2-WAY SYNC ===
+      function buildGistHeaders(token) {
+        return {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+        };
+      }
+
+      async function syncWithGist() {
+        if (state.syncing) return;
+
+        const token = state.settings.token.trim();
+        const gistId = state.settings.gistId.trim();
+        if (!token || !gistId) {
+          openSettingsModal();
+          showToast('Wpisz GitHub Token oraz Gist ID z Godota.', 'info');
+          return;
+        }
+        if (!navigator.onLine) {
+          showToast('Brak zasięgu (OFFLINE) — zmiany są bezpieczne w pamięci telefonu.', 'info');
+          return;
+        }
+
+        state.syncing = true;
+        elSyncBtn.disabled = true;
+        elSyncIcon.classList.add('spinning');
+
+        try {
+          // 1. Pobierz najnowszy Gist (GET)
+          const getUrl = `https://api.github.com/gists/${encodeURIComponent(gistId)}`;
+          const getRes = await fetch(getUrl, {
+            method: 'GET',
+            headers: buildGistHeaders(token),
+            cache: 'no-store',
+          });
+
+          if (getRes.status === 401) throw new Error('Błąd 401: Nieprawidłowy GitHub Token.');
+          if (getRes.status === 403) throw new Error('Błąd 403: Brak uprawnień (sprawdź zakres „gist”).');
+          if (getRes.status === 404) throw new Error('Błąd 404: Nie znaleziono Gista o podanym ID.');
+          if (!getRes.ok) throw new Error(`Błąd GitHub API (HTTP ${getRes.status}).`);
+
+          const gistJson = await getRes.json();
+          const fileEntry = gistJson.files && gistJson.files[GIST_FILENAME];
+          if (!fileEntry || typeof fileEntry.content !== 'string') {
+            throw new Error(`W Giście brakuje pliku ${GIST_FILENAME}. Najpierw kliknij „Synchronizuj” w Godocie.`);
+          }
+
+          let remoteDoc;
+          try {
+            remoteDoc = JSON.parse(fileEntry.content);
+          } catch (_) {
+            throw new Error('Uszkodzony JSON w Giście.');
+          }
+          const remoteItems = Array.isArray(remoteDoc.items) ? remoteDoc.items : [];
+
+          // 2. Zbuduj mapę lokalnych itemów
+          const localMap = new Map();
+          for (const it of state.items) {
+            if (it && it.id) localMap.set(it.id, it);
+          }
+
+          // 3. Inteligentny 2-stronny Merge (świeża lista i godot_ready z Godota + nowszy field_updated_at)
+          let localWinsCount = 0;
+          const mergedItems = remoteItems.map((remoteItem) => {
+            const localItem = localMap.get(remoteItem.id);
+            const remoteTs = Number(remoteItem.field_updated_at || 0);
+            const localTs = localItem ? Number(localItem.field_updated_at || 0) : 0;
+            const isLocalDirty = state.dirtyIds.has(remoteItem.id);
+
+            let useLocalField = false;
+            if (localItem) {
+              if (localTs > remoteTs) {
+                useLocalField = true;
+              } else if (localTs === remoteTs && isLocalDirty) {
+                useLocalField = true;
+              }
+            }
+
+            if (useLocalField) {
+              localWinsCount += 1;
+            }
+
+            return {
+              id: String(remoteItem.id || ''),
+              kind: String(remoteItem.kind || 'audio'),
+              category: String(remoteItem.category || 'Pozostałe'),
+              label: String(remoteItem.label || ''),
+              scene_path: String(remoteItem.scene_path || ''),
+              godot_ready: Boolean(remoteItem.godot_ready),
+              field_recorded: Boolean(useLocalField ? localItem.field_recorded : remoteItem.field_recorded),
+              take_number: String(useLocalField ? (localItem.take_number || '') : (remoteItem.take_number || '')),
+              note: String(useLocalField ? (localItem.note || '') : (remoteItem.note || '')),
+              field_updated_at: useLocalField ? localTs : remoteTs,
+            };
+          });
+
+          const hadDirty = state.dirtyIds.size > 0 || localWinsCount > 0;
+          const sentCount = state.dirtyIds.size;
+
+          // Zapisz lokalnie od razu po pobraniu
+          state.items = mergedItems;
+          saveItems();
+
+          // 4. Jeśli były lokalne zmiany, wyślij scalony plik z powrotem (PATCH)
+          if (hadDirty) {
+            const payloadDoc = {
+              version: 1,
+              updated_at: nowUnix(),
+              items: mergedItems,
+            };
+            const patchRes = await fetch(getUrl, {
+              method: 'PATCH',
+              headers: buildGistHeaders(token),
+              body: JSON.stringify({
+                files: {
+                  [GIST_FILENAME]: {
+                    content: JSON.stringify(payloadDoc, null, 2),
+                  },
+                },
+              }),
+            });
+
+            if (!patchRes.ok) {
+              throw new Error(`Pobrano listę, ale zapis zmian nie powiódł się (HTTP ${patchRes.status}).`);
+            }
+          }
+
+          state.dirtyIds.clear();
+          state.justRecordedIds.clear();
+          saveItems();
+          saveLastSync(nowUnix());
+          renderAll();
+
+          if (hadDirty) {
+            showToast(`Zsynchronizowano! Wysłano ${Math.max(sentCount, localWinsCount)} zmian, razem ${mergedItems.length} zasobów.`, 'ok');
+          } else {
+            showToast(`Zsynchronizowano — pobrano ${mergedItems.length} zasobów z Godota.`, 'ok');
+          }
+        } catch (err) {
+          const msg = err && err.message ? err.message : 'Nieznany błąd połączenia.';
+          showToast(msg, 'err');
+        } finally {
+          state.syncing = false;
+          elSyncBtn.disabled = false;
+          elSyncIcon.classList.remove('spinning');
+          updateNetworkAndDirtyUI();
+        }
+      }
+
+      // === SETTINGS MODAL ===
+      function openSettingsModal() {
+        elTokenInput.value = state.settings.token || '';
+        elGistIdInput.value = state.settings.gistId || '';
+        elTestResult.className = 'test-result';
+        elTestResult.textContent = '';
+        elModal.classList.add('open');
+      }
+
+      function closeSettingsModal() {
+        elModal.classList.remove('open');
+      }
+
+      async function testConnection() {
+        const token = elTokenInput.value.trim();
+        const gistId = elGistIdInput.value.trim();
+        elTestResult.className = 'test-result';
+
+        if (!token || !gistId) {
+          elTestResult.className = 'test-result err';
+          elTestResult.textContent = 'Wpisz najpierw GitHub Token oraz Gist ID.';
+          return;
+        }
+        if (!navigator.onLine) {
+          elTestResult.className = 'test-result err';
+          elTestResult.textContent = 'Urządzenie jest w trybie OFFLINE.';
+          return;
+        }
+
+        elTestConnBtn.disabled = true;
+        elTestConnBtn.textContent = 'Sprawdzanie...';
+        try {
+          const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+            method: 'GET',
+            headers: buildGistHeaders(token),
+            cache: 'no-store',
+          });
+          if (res.status === 401) throw new Error('Błąd 401: Nieprawidłowy token.');
+          if (res.status === 404) throw new Error('Błąd 404: Nie znaleziono Gista o podanym ID.');
+          if (!res.ok) throw new Error(`Błąd HTTP ${res.status}.`);
+          const data = await res.json();
+          const hasFile = Boolean(data.files && data.files[GIST_FILENAME]);
+          elTestResult.className = 'test-result ok';
+          elTestResult.textContent = hasFile
+            ? 'Połączenie OK! Znaleziono plik asset_tracker_sync.json.'
+            : 'Połączenie OK, ale brak jeszcze pliku asset_tracker_sync.json — kliknij „Synchronizuj” w Godocie.';
+        } catch (err) {
+          elTestResult.className = 'test-result err';
+          elTestResult.textContent = err && err.message ? err.message : 'Błąd połączenia sieciowego.';
+        } finally {
+          elTestConnBtn.disabled = false;
+          elTestConnBtn.textContent = 'Testuj połączenie';
+        }
+      }
+
+      // === EVENT LISTENERS ===
+      function bindEvents() {
+        window.addEventListener('online', () => {
+          updateNetworkAndDirtyUI();
+          showToast('Odzyskano połączenie (ONLINE).', 'ok');
+        });
+        window.addEventListener('offline', () => {
+          updateNetworkAndDirtyUI();
+          showToast('Tryb OFFLINE — wszystkie zmiany zapisują się lokalnie.', 'info');
+        });
+
+        elSyncBtn.addEventListener('click', syncWithGist);
+        elSettingsBtn.addEventListener('click', openSettingsModal);
+        elCloseModal.addEventListener('click', closeSettingsModal);
+        elModal.addEventListener('click', (e) => {
+          if (e.target === elModal) closeSettingsModal();
+        });
+
+        elTestConnBtn.addEventListener('click', testConnection);
+        elSaveSettingsBtn.addEventListener('click', () => {
+          state.settings.token = elTokenInput.value.trim();
+          state.settings.gistId = elGistIdInput.value.trim();
+          saveSettings();
+          closeSettingsModal();
+          showToast('Zapisano ustawienia chmury lokalnie.', 'ok');
+          if (state.items.length === 0 && state.settings.token && state.settings.gistId && navigator.onLine) {
+            syncWithGist();
+          }
+        });
+
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeTab = btn.dataset.tab;
+            state.justRecordedIds.clear();
+            document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+            renderAll();
+          });
+        });
+
+        document.querySelectorAll('.pill-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeFilter = btn.dataset.filter;
+            state.justRecordedIds.clear();
+            document.querySelectorAll('.pill-btn').forEach((b) => b.classList.toggle('active', b === btn));
+            renderListOnly();
+          });
+        });
+
+        elSearchInput.addEventListener('input', () => {
+          state.search = elSearchInput.value;
+          elSearchClear.classList.toggle('visible', state.search.length > 0);
+          renderListOnly();
+        });
+
+        elSearchClear.addEventListener('click', () => {
+          elSearchInput.value = '';
+          state.search = '';
+          elSearchClear.classList.remove('visible');
+          elSearchInput.focus();
+          renderListOnly();
+        });
+
+        // Delegacja zdarzeń dla listy kart i kategorii
+        elListRoot.addEventListener('click', (e) => {
+          const catBtn = e.target.closest('[data-cat-toggle]');
+          if (catBtn) {
+            const cat = catBtn.dataset.catToggle;
+            state.collapsed[cat] = !state.collapsed[cat];
+            saveCollapsed();
+            const sec = catBtn.closest('.category');
+            if (sec) {
+              sec.classList.toggle('collapsed', Boolean(state.collapsed[cat]));
+              const arrow = sec.querySelector('.category-arrow');
+              if (arrow) arrow.textContent = state.collapsed[cat] ? '▶' : '▼';
+            }
+            return;
+          }
+
+          const checkBtn = e.target.closest('[data-check-id]');
+          if (checkBtn) {
+            toggleRecorded(checkBtn.dataset.checkId);
+            return;
+          }
+
+          const plusBtn = e.target.closest('[data-plus-id]');
+          if (plusBtn) {
+            applyNextTake(plusBtn.dataset.plusId);
+            return;
+          }
+
+          const tagBtn = e.target.closest('[data-tag]');
+          if (tagBtn) {
+            appendQuickTag(tagBtn.dataset.id, tagBtn.dataset.tag);
+            return;
+          }
+
+          const dismissBtn = e.target.closest('[data-dismiss-id]');
+          if (dismissBtn) {
+            const id = dismissBtn.dataset.dismissId;
+            state.justRecordedIds.delete(id);
+            state.expandedIds.delete(id);
+            renderListOnly();
+            return;
+          }
+
+          const expandEl = e.target.closest('[data-expand-id]');
+          if (expandEl) {
+            toggleExpand(expandEl.dataset.expandId);
+          }
+        });
+
+        elListRoot.addEventListener('input', (e) => {
+          const target = e.target;
+          if (target.matches('input[data-take-id]')) {
+            updateTakeNumber(target.dataset.takeId, target.value, true);
+          } else if (target.matches('textarea[data-note-id]')) {
+            updateNote(target.dataset.noteId, target.value);
+          }
+        });
+      }
+
+      // === SERVICE WORKER ===
+      function registerSW() {
+        if (!('serviceWorker' in navigator)) return;
+        const isSecure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        if (!isSecure) return;
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+
+      // === INIT ===
+      loadState();
+      bindEvents();
+      renderAll();
+      registerSW();
+    })();
+  </script>
+</body>
+</html>
